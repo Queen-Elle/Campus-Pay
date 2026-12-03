@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Make a Payment — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container-narrow">
+    <div class="page-head">
+      <h1>Make a University Fee Payment</h1>
+      <p class="muted">Select the fee item you are paying for and proceed to checkout.</p>
+    </div>
+
+    <form class="card" id="pay-form">
+      <label>
+        Select Fee Item
+        <select id="fee-select" required></select>
+      </label>
+
+      <div id="fee-summary" class="alert alert-info" style="margin-bottom:1rem;"></div>
+
+      <label>
+        Student Full Name
+        <input type="text" id="payer-name" required />
+      </label>
+
+      <label>
+        Matriculation Number
+        <input type="text" id="payer-matric" required />
+      </label>
+
+      <label>
+        Department
+        <input type="text" id="payer-dept" required />
+      </label>
+
+      <label>
+        Payment Gateway
+        <select id="gateway-select">
+          <option value="Paystack">Paystack (Card, Bank Transfer, USSD)</option>
+          <option value="Flutterwave">Flutterwave (Card &amp; Instant Bank)</option>
+          <option value="Remita">Remita (RRR / Bank Branch &amp; Online)</option>
+        </select>
+      </label>
+
+      <div style="display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:1rem;">
+        <button type="submit" class="btn btn-primary">Complete Payment &amp; Generate Receipt</button>
+        <a href="profile.html" class="btn btn-secondary">Back to Profile</a>
+      </div>
+    </form>
+  </main>
+
+  <footer class="footer">
+    CampusPay Secure Checkout &middot; Instant Official Receipt Issuance
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    CampusPay.renderHeader('pay');
+
+    const session = CampusPay.getSession();
+    const student = (session && session.role === 'student') ? session : CampusPay.DEFAULT_STUDENT;
+
+    document.getElementById('payer-name').value = student.full_name;
+    document.getElementById('payer-matric').value = student.matric_number;
+    document.getElementById('payer-dept').value = student.department || CampusPay.DEFAULT_STUDENT.department;
+
+    const params = new URLSearchParams(window.location.search);
+    const preselectedFee = params.get('fee');
+
+    const feeSelect = document.getElementById('fee-select');
+    feeSelect.innerHTML = CampusPay.FEE_CATALOG.map(function (fee) {
+      const selected = fee.id === preselectedFee ? ' selected' : '';
+      return '<option value="' + CampusPay.escapeHtml(fee.id) + '"' + selected + '>' +
+        CampusPay.escapeHtml(fee.title) + ' — ' + CampusPay.formatMoney(fee.amount_kobo, fee.currency) +
+        '</option>';
+    }).join('');
+
+    function updateSummary() {
+      const fee = CampusPay.FEE_CATALOG.find(function (f) { return f.id === feeSelect.value; }) || CampusPay.FEE_CATALOG[0];
+      document.getElementById('fee-summary').innerHTML =
+        '<strong>' + CampusPay.escapeHtml(fee.title) + '</strong> (' + CampusPay.escapeHtml(fee.code) + ')<br/>' +
+        '<span class="small">' + CampusPay.escapeHtml(fee.description) + '</span><br/>' +
+        '<div style="margin-top:0.35rem;">Total Payable: <strong>' + CampusPay.formatMoney(fee.amount_kobo, fee.currency) + '</strong></div>';
+    }
+
+    feeSelect.addEventListener('change', updateSummary);
+    updateSummary();
+
+    document.getElementById('pay-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const customStudent = {
+        full_name: document.getElementById('payer-name').value.trim(),
+        matric_number: document.getElementById('payer-matric').value.trim(),
+        department: document.getElementById('payer-dept').value.trim()
+      };
+      const result = CampusPay.createPayment(
+        feeSelect.value,
+        document.getElementById('gateway-select').value,
+        customStudent
+      );
+      window.location.href =
+        'payment-return.html?ref=' + encodeURIComponent(result.payment.reference) +
+        '&receipt=' + encodeURIComponent(result.receipt.receipt_number);
+    });
+  </script>
+</body>
+</html>

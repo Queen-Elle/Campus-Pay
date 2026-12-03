@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verify Receipt — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container-narrow">
+    <div class="page-head">
+      <h1>Verify a CampusPay Receipt</h1>
+      <p class="muted">Enter a receipt number (e.g. <span class="mono">RCP-2026-00419</span> or <span class="mono">RCP-2026-00482</span>) to confirm authenticity.</p>
+    </div>
+
+    <form class="card inline-form" id="verify-form">
+      <label>
+        Receipt Number or Payment Reference
+        <input type="text" id="verify-input" required placeholder="RCP-2026-00419" />
+      </label>
+      <button type="submit" class="btn btn-primary">Verify Receipt</button>
+    </form>
+
+    <div id="verify-result"></div>
+  </main>
+
+  <footer class="footer">
+    CampusPay Public Receipt Verification &middot; Need to mark a receipt as used? <a href="admin-login.html">University Staff Login</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    CampusPay.renderHeader('verify');
+
+    function runVerify(num) {
+      const res = CampusPay.verifyReceipt(num);
+      const box = document.getElementById('verify-result');
+      if (!res.found) {
+        box.innerHTML =
+          '<div class="alert alert-error"><strong>Not Found:</strong> No CampusPay receipt matches <span class="mono">' +
+          CampusPay.escapeHtml(num) + '</span>.</div>';
+        return;
+      }
+
+      const alertClass = res.status === 'used' ? 'alert-warn' : 'alert-ok';
+      const headline = res.status === 'used'
+        ? 'Authentic Receipt — Already Used for Clearance'
+        : 'Authentic Receipt — Valid & Unused';
+
+      box.innerHTML =
+        '<div class="alert ' + alertClass + '"><strong>' + headline + '</strong></div>' +
+        '<section class="card">' +
+        '  <dl class="kv-grid">' +
+        '    <div class="kv-item"><dt>Receipt Number</dt><dd class="mono">' + CampusPay.escapeHtml(res.receipt_number) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Student</dt><dd>' + CampusPay.escapeHtml(res.student_name) + ' (' + CampusPay.escapeHtml(res.matric_number) + ')</dd></div>' +
+        '    <div class="kv-item"><dt>Fee Paid</dt><dd>' + CampusPay.escapeHtml(res.fee_title) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Amount</dt><dd>' + CampusPay.formatMoney(res.amount_kobo, res.currency) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Issued At</dt><dd>' + CampusPay.formatDateTime(res.issued_at) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Usage Status</dt><dd>' + (res.status === 'used'
+              ? 'Used on ' + CampusPay.formatDateTime(res.used_at) + ' — ' + CampusPay.escapeHtml(res.used_purpose || '')
+              : 'Valid (Not yet used)') + '</dd></div>' +
+        '  </dl>' +
+        '  <div style="margin-top:1rem;">' +
+        '    <a href="receipt.html?number=' + encodeURIComponent(res.receipt_number) + '" class="btn btn-secondary btn-sm">Open Full Receipt</a>' +
+        '  </div>' +
+        '</section>';
+    }
+
+    document.getElementById('verify-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const val = document.getElementById('verify-input').value.trim();
+      if (val) runVerify(val);
+    });
+
+    const qNum = new URLSearchParams(window.location.search).get('number');
+    if (qNum) {
+      document.getElementById('verify-input').value = qNum;
+      runVerify(qNum);
+    }
+  </script>
+</body>
+</html>

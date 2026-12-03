@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University Staff &amp; Admin Login — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container-narrow">
+    <div class="page-head">
+      <h1>University Staff &amp; Bursary Login</h1>
+      <p class="muted">
+        Restricted to authorized university bursary officers, clearance administrators, and faculty finance staff.
+      </p>
+    </div>
+
+    <div class="alert alert-warn">
+      <strong>Students:</strong> Do not sign in here. Please log into your University Student Portal and click
+      <em>Pay via CampusPay</em>, or use the <a href="login.html">Student Sign-In page</a>.
+    </div>
+
+    <div id="login-alert"></div>
+
+    <form class="card" id="admin-login-form">
+      <label>
+        University Staff Email or Staff ID
+        <input type="text" id="admin-email" required placeholder="bursar@university.edu.ng" value="bursar@university.edu.ng" />
+      </label>
+
+      <label>
+        Staff Full Name &amp; Role (for Audit Log)
+        <input type="text" id="admin-name" required placeholder="Chinedu Eze (Senior Bursary Officer)" value="Chinedu Eze (Senior Bursary Officer)" />
+      </label>
+
+      <label>
+        Password
+        <input type="password" id="admin-password" required placeholder="••••••••••••" value="campuspay-admin" />
+      </label>
+
+      <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-top:1rem;">
+        <button type="submit" class="btn btn-primary">Sign In to Admin Workspace</button>
+        <a href="index.html" class="btn btn-secondary">Back to Home</a>
+      </div>
+    </form>
+  </main>
+
+  <footer class="footer">
+    CampusPay Staff Identity Gateway &middot; Every receipt verification and usage action is logged against your staff account
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    CampusPay.renderHeader('admin-login');
+
+    const existing = CampusPay.getSession();
+    if (existing && existing.role === 'admin') {
+      document.getElementById('login-alert').innerHTML =
+        '<div class="alert alert-ok">You are already signed in as <strong>' +
+        CampusPay.escapeHtml(existing.full_name) +
+        '</strong>. <a href="bursar.html">Continue to Admin Workspace &rarr;</a></div>';
+    }
+
+    document.getElementById('admin-login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const email = document.getElementById('admin-email').value;
+      const name = document.getElementById('admin-name').value;
+      CampusPay.signInAdmin(email, name);
+      window.location.href = 'bursar.html';
+    });
+  </script>
+</body>
+</html>

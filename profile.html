@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My CampusPay Profile — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <div id="sso-banner"></div>
+
+    <div class="page-head" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem;">
+      <div>
+        <h1 id="profile-heading">Student CampusPay Profile</h1>
+        <p class="muted" id="profile-subtitle">Manage your university fee payments, official receipts, and clearance records.</p>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+        <a href="pay.html" class="btn btn-primary">+ Make a Payment Here</a>
+        <a href="payments.html" class="btn btn-secondary">All Payment Receipts</a>
+        <a href="index.html" class="btn btn-secondary">&larr; Back to School Portal / Home</a>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Student Record</h2>
+      <dl class="kv-grid" id="student-details"></dl>
+    </section>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Make a Fee Payment</h3>
+        <p class="muted small">
+          Select tuition, ICT levy, hostel accommodation, or transcript fees and pay online with instant receipt generation.
+        </p>
+        <a href="pay.html" class="btn btn-primary btn-sm">Make Payment Here &rarr;</a>
+      </div>
+
+      <div class="card">
+        <h3>Payment Receipts</h3>
+        <p class="muted small">
+          View, download, or print official stamped CampusPay receipts for departmental and bursary clearance.
+        </p>
+        <a href="payments.html" class="btn btn-secondary btn-sm">View Payment Receipts &rarr;</a>
+      </div>
+
+      <div class="card">
+        <h3>Verify Receipt Status</h3>
+        <p class="muted small">
+          Check whether any receipt is currently <strong>Valid</strong> or already <strong>Marked Used</strong> for clearance.
+        </p>
+        <a href="verify.html" class="btn btn-secondary btn-sm">Verify a Receipt &rarr;</a>
+      </div>
+    </div>
+
+    <section class="card">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.75rem;">
+        <h2 style="margin:0;">My Recent Payment Receipts</h2>
+        <a href="payments.html" class="small">View full payment history &rarr;</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Receipt Number</th>
+              <th>Fee Paid</th>
+              <th>Amount</th>
+              <th>Date Paid</th>
+              <th>Clearance Status</th>
+              <th>Receipt</th>
+            </tr>
+          </thead>
+          <tbody id="recent-receipts-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    CampusPay Student Profile &middot; Linked with University Student Portal
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const handedOff = CampusPay.processPortalHandoff();
+    let session = CampusPay.getSession();
+
+    // Auto-establish default student session if visiting profile directly in demo mode
+    if (!session || session.role !== 'student') {
+      session = CampusPay.setSession({
+        ...CampusPay.DEFAULT_STUDENT,
+        auth_source: 'University Student Portal SSO'
+      });
+    }
+
+    CampusPay.renderHeader('profile');
+
+    if (handedOff) {
+      document.getElementById('sso-banner').innerHTML =
+        '<div class="alert alert-ok">' +
+        'Connected from your <strong>University Student Portal</strong> as <strong>' +
+        CampusPay.escapeHtml(session.full_name) + '</strong> (' + CampusPay.escapeHtml(session.matric_number) + ').' +
+        '</div>';
+    }
+
+    document.getElementById('profile-heading').textContent = session.full_name;
+    document.getElementById('profile-subtitle').textContent =
+      'Matriculation No: ' + session.matric_number + ' · ' + (session.department || 'Undergraduate');
+
+    document.getElementById('student-details').innerHTML =
+      '<div class="kv-item"><dt>Full Name</dt><dd>' + CampusPay.escapeHtml(session.full_name) + '</dd></div>' +
+      '<div class="kv-item"><dt>Matriculation Number</dt><dd class="mono">' + CampusPay.escapeHtml(session.matric_number) + '</dd></div>' +
+      '<div class="kv-item"><dt>Department</dt><dd>' + CampusPay.escapeHtml(session.department || 'Fine and Applied Arts') + '</dd></div>' +
+      '<div class="kv-item"><dt>Level</dt><dd>' + CampusPay.escapeHtml(session.level || '300 Level') + '</dd></div>' +
+      '<div class="kv-item"><dt>University Email</dt><dd>' + CampusPay.escapeHtml(session.email) + '</dd></div>' +
+      '<div class="kv-item"><dt>Session Origin</dt><dd>' + CampusPay.escapeHtml(session.auth_source || 'University Student Portal') + '</dd></div>';
+
+    const allReceipts = CampusPay.getReceipts();
+    const myReceipts = allReceipts.filter(function (r) {
+      return r.matric_number.toLowerCase() === session.matric_number.toLowerCase();
+    });
+    const displayReceipts = myReceipts.length ? myReceipts : allReceipts.slice(0, 2);
+
+    const tbody = document.getElementById('recent-receipts-body');
+    if (!displayReceipts.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">No payment receipts yet. <a href="pay.html">Make your first payment &rarr;</a></td></tr>';
+    } else {
+      tbody.innerHTML = displayReceipts.map(function (r) {
+        const statusBadge = r.status === 'used'
+          ? '<span class="badge badge-warn">Used</span>'
+          : '<span class="badge badge-ok">Valid</span>';
+        return (
+          '<tr>' +
+          '  <td class="mono"><strong>' + CampusPay.escapeHtml(r.receipt_number) + '</strong></td>' +
+          '  <td>' + CampusPay.escapeHtml(r.fee_title) + '</td>' +
+          '  <td>' + CampusPay.formatMoney(r.amount_kobo, r.currency) + '</td>' +
+          '  <td>' + CampusPay.formatDateTime(r.issued_at) + '</td>' +
+          '  <td>' + statusBadge + '</td>' +
+          '  <td><a href="receipt.html?number=' + encodeURIComponent(r.receipt_number) + '" class="btn btn-secondary btn-sm">Open Receipt</a></td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+  </script>
+</body>
+</html>

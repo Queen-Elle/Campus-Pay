@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusPay — University Fee Payment &amp; Receipt Verification</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Official University Fee Payments &amp; Instant Receipts</h1>
+      <p>
+        Pay tuition, acceptance, ICT, and accommodation fees securely. Students arriving from the
+        University Student Portal are signed in automatically—no extra password required.
+      </p>
+      <div class="hero-actions" id="hero-actions">
+        <a href="profile.html?portal_sso=1&amp;matric=S%2F2023%2F0142&amp;name=Amaka+Okafor&amp;dept=Fine+and+Applied+Arts&amp;level=300+Level" class="btn btn-hero-light">
+          Simulate School Portal &ldquo;Pay via CampusPay&rdquo; Handoff &rarr;
+        </a>
+        <a href="login.html" class="btn btn-hero-outline">Student Sign In</a>
+        <a href="admin-login.html" class="btn btn-hero-outline">University Staff / Admin Login</a>
+      </div>
+    </section>
+
+    <div id="active-session-banner"></div>
+
+    <div class="grid-3">
+      <article class="card">
+        <h2>1. Students (Via School Portal)</h2>
+        <p class="muted">
+          Log into your main University Student Portal and click <strong>Pay via CampusPay</strong>.
+          You will land directly on your <a href="profile.html">CampusPay Student Profile</a> to pay fees and download receipts.
+        </p>
+        <p style="margin-bottom:0;">
+          <a href="profile.html" class="btn btn-primary btn-sm">Open Student Profile</a>
+          <a href="login.html" class="btn btn-secondary btn-sm">Manual Student Login</a>
+        </p>
+      </article>
+
+      <article class="card">
+        <h2>2. Public Receipt Verification</h2>
+        <p class="muted">
+          Faculty offices, exam halls, and external verifiers can confirm whether any receipt number
+          is authentic and check if it has already been used for clearance.
+        </p>
+        <p style="margin-bottom:0;">
+          <a href="verify.html" class="btn btn-secondary btn-sm">Verify a Receipt</a>
+        </p>
+      </article>
+
+      <article class="card">
+        <h2>3. University Workers &amp; Bursary</h2>
+        <p class="muted">
+          Bursary officers and faculty clearance staff sign in through the dedicated staff portal to search
+          payments, verify receipts, and record receipt usage against an audit log.
+        </p>
+        <p style="margin-bottom:0;">
+          <a href="admin-login.html" class="btn btn-secondary btn-sm">Admin / Staff Login</a>
+        </p>
+      </article>
+    </div>
+
+    <section class="card">
+      <h2>Available University Fee Schedule (2025/2026 Session)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fee Code</th>
+              <th>Fee Description</th>
+              <th>Session</th>
+              <th>Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="fee-schedule-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    CampusPay University Billing &amp; Receipt Verification Portal &middot; Connected to University Student Portal &amp; Bursary Office
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    CampusPay.renderHeader('index');
+
+    const session = CampusPay.getSession();
+    const bannerEl = document.getElementById('active-session-banner');
+    if (session && session.role === 'student') {
+      bannerEl.innerHTML =
+        '<div class="alert alert-info">' +
+        'Signed in as student <strong>' + CampusPay.escapeHtml(session.full_name) + '</strong> (' +
+        CampusPay.escapeHtml(session.matric_number) + '). ' +
+        '<a href="profile.html"><strong>Go to your CampusPay Profile &rarr;</strong></a>' +
+        '</div>';
+    } else if (session && session.role === 'admin') {
+      bannerEl.innerHTML =
+        '<div class="alert alert-info">' +
+        'Signed in as university staff <strong>' + CampusPay.escapeHtml(session.full_name) + '</strong>. ' +
+        '<a href="bursar.html"><strong>Open Admin &amp; Bursary Workspace &rarr;</strong></a>' +
+        '</div>';
+    }
+
+    const tbody = document.getElementById('fee-schedule-body');
+    tbody.innerHTML = CampusPay.FEE_CATALOG.map(function (fee) {
+      const payHref = 'pay.html?fee=' + encodeURIComponent(fee.id);
+      return (
+        '<tr>' +
+        '  <td class="mono">' + CampusPay.escapeHtml(fee.code) + '</td>' +
+        '  <td><strong>' + CampusPay.escapeHtml(fee.title) + '</strong><div class="muted small">' + CampusPay.escapeHtml(fee.description) + '</div></td>' +
+        '  <td>' + CampusPay.escapeHtml(fee.session) + '</td>' +
+        '  <td><strong>' + CampusPay.formatMoney(fee.amount_kobo, fee.currency) + '</strong></td>' +
+        '  <td><a href="' + payHref + '" class="btn btn-primary btn-sm">Pay Fee</a></td>' +
+        '</tr>'
+      );
+    }).join('');
+  </script>
+</body>
+</html>

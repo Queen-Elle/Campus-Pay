@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Confirmed — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container-narrow">
+    <div class="alert alert-ok">
+      <strong>Payment Successful!</strong> Your transaction has been verified and your official CampusPay receipt is ready.
+    </div>
+
+    <section class="card" id="confirmation-card"></section>
+
+    <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+      <a id="open-receipt-btn" href="receipt.html" class="btn btn-primary">View &amp; Print Official Receipt</a>
+      <a href="profile.html" class="btn btn-secondary">Go to My CampusPay Profile</a>
+      <a href="index.html" class="btn btn-secondary">Return to CampusPay Home</a>
+    </div>
+  </main>
+
+  <footer class="footer">
+    CampusPay Payment Gateway Confirmation
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    CampusPay.renderHeader('pay');
+
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref');
+    const receiptNum = params.get('receipt');
+
+    const payments = CampusPay.getPayments();
+    const payment = payments.find(function (p) { return p.reference === ref; }) || payments[0];
+
+    const card = document.getElementById('confirmation-card');
+    if (payment) {
+      const targetReceipt = receiptNum || payment.receipt_number;
+      document.getElementById('open-receipt-btn').href = 'receipt.html?number=' + encodeURIComponent(targetReceipt);
+      card.innerHTML =
+        '<h2>Payment Confirmation</h2>' +
+        '<dl class="kv-grid">' +
+        '  <div class="kv-item"><dt>Payment Reference</dt><dd class="mono">' + CampusPay.escapeHtml(payment.reference) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Receipt Number</dt><dd class="mono">' + CampusPay.escapeHtml(targetReceipt) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Student</dt><dd>' + CampusPay.escapeHtml(payment.student_name) + ' (' + CampusPay.escapeHtml(payment.matric_number) + ')</dd></div>' +
+        '  <div class="kv-item"><dt>Fee Paid</dt><dd>' + CampusPay.escapeHtml(payment.fee_title) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Amount Paid</dt><dd>' + CampusPay.formatMoney(payment.amount_kobo, payment.currency) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Gateway &amp; Date</dt><dd>' + CampusPay.escapeHtml(payment.gateway) + ' &middot; ' + CampusPay.formatDateTime(payment.paid_at) + '</dd></div>' +
+        '</dl>';
+    } else {
+      card.innerHTML = '<p class="muted">No payment reference found. Check your <a href="payments.html">payment history</a>.</p>';
+    }
+  </script>
+</body>
+</html>

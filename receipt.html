@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Official Payment Receipt — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container-narrow">
+    <div class="no-print" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.5rem; margin-bottom:1rem;">
+      <div style="display:flex; gap:0.5rem;">
+        <a href="profile.html" class="btn btn-secondary btn-sm">&larr; My Profile</a>
+        <a href="payments.html" class="btn btn-secondary btn-sm">All Receipts</a>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print / Save PDF Receipt</button>
+    </div>
+
+    <section class="card" id="receipt-card"></section>
+  </main>
+
+  <footer class="footer">
+    CampusPay Official Electronic Receipt &middot; Verify authenticity at verify.html
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    CampusPay.renderHeader('payments');
+
+    const params = new URLSearchParams(window.location.search);
+    const num = params.get('number') || 'RCP-2026-00419';
+    const info = CampusPay.verifyReceipt(num);
+
+    const card = document.getElementById('receipt-card');
+    if (!info.found) {
+      card.innerHTML = '<div class="alert alert-error">Receipt <strong>' + CampusPay.escapeHtml(num) + '</strong> was not found.</div>';
+    } else {
+      const statusHtml = info.status === 'used'
+        ? '<span class="badge badge-warn">Used</span> — Marked used on ' + CampusPay.formatDateTime(info.used_at) +
+          (info.used_purpose ? ' (' + CampusPay.escapeHtml(info.used_purpose) + ')' : '')
+        : '<span class="badge badge-ok">Valid / Unused</span>';
+
+      card.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid var(--border); padding-bottom:1rem; margin-bottom:1rem;">' +
+        '  <div>' +
+        '    <div class="muted small">OFFICIAL UNIVERSITY PAYMENT RECEIPT</div>' +
+        '    <h1 style="margin:0.2rem 0 0; font-size:1.45rem;" class="mono">' + CampusPay.escapeHtml(info.receipt_number) + '</h1>' +
+        '  </div>' +
+        '  <div>' + (info.status === 'used' ? '<span class="badge badge-warn">USED</span>' : '<span class="badge badge-ok">VALID</span>') + '</div>' +
+        '</div>' +
+        '<dl class="kv-grid">' +
+        '  <div class="kv-item"><dt>Student Name</dt><dd>' + CampusPay.escapeHtml(info.student_name) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Matriculation Number</dt><dd class="mono">' + CampusPay.escapeHtml(info.matric_number) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Department</dt><dd>' + CampusPay.escapeHtml(info.department) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Payment Reference</dt><dd class="mono">' + CampusPay.escapeHtml(info.reference) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Fee Description</dt><dd>' + CampusPay.escapeHtml(info.fee_title) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Amount Paid</dt><dd>' + CampusPay.formatMoney(info.amount_kobo, info.currency) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Date Issued</dt><dd>' + CampusPay.formatDateTime(info.issued_at) + '</dd></div>' +
+        '  <div class="kv-item"><dt>Clearance Status</dt><dd>' + statusHtml + '</dd></div>' +
+        '</dl>';
+    }
+  </script>
+</body>
+</html>

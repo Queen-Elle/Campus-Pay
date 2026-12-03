@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Sign In &amp; Portal Handoff — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container-narrow">
+    <div class="page-head">
+      <h1>Student Access — CampusPay</h1>
+      <p class="muted">
+        Normally, students log into the University Student Portal and click <strong>Pay via CampusPay</strong> to open their profile directly.
+      </p>
+    </div>
+
+    <div class="card" style="background: var(--primary-soft); border-color: #b6d4fe;">
+      <h2 style="font-size:1.08rem; color: var(--primary);">One-Click University Student Portal Handoff</h2>
+      <p class="small" style="margin-top:0;">
+        Already logged into your school portal? Launch your CampusPay Student Profile directly without typing a separate password:
+      </p>
+      <a href="profile.html?portal_sso=1&amp;matric=S%2F2023%2F0142&amp;name=Amaka+Okafor&amp;dept=Fine+and+Applied+Arts&amp;level=300+Level" class="btn btn-primary">
+        Continue from University Student Portal &rarr;
+      </a>
+    </div>
+
+    <form class="card" id="student-login-form">
+      <h2 style="font-size:1.08rem;">Direct Student Sign In</h2>
+      <p class="muted small" style="margin-top:0;">
+        If you opened CampusPay outside your student portal, enter your Matriculation Number or Student Email below.
+      </p>
+
+      <label>
+        Matriculation Number or University Student Email
+        <input type="text" id="student-id" required value="S/2023/0142" placeholder="S/2023/0142" />
+      </label>
+
+      <label>
+        Student Full Name
+        <input type="text" id="student-name" required value="Amaka Okafor" placeholder="Amaka Okafor" />
+      </label>
+
+      <label>
+        Department
+        <input type="text" id="student-dept" required value="Fine and Applied Arts" placeholder="Fine and Applied Arts" />
+      </label>
+
+      <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-top:1rem;">
+        <button type="submit" class="btn btn-primary">Open My CampusPay Profile</button>
+        <a href="admin-login.html" class="btn btn-secondary">University Staff Login</a>
+      </div>
+    </form>
+  </main>
+
+  <footer class="footer">
+    CampusPay Student Access &middot; <a href="admin-login.html">University Workers &amp; Bursary Login</a>
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const ssoUser = CampusPay.processPortalHandoff();
+    if (ssoUser) {
+      window.location.replace('profile.html');
+    }
+
+    CampusPay.renderHeader('login');
+
+    document.getElementById('student-login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const id = document.getElementById('student-id').value;
+      const name = document.getElementById('student-name').value;
+      const dept = document.getElementById('student-dept').value;
+      CampusPay.signInStudent(id, name, dept);
+      window.location.href = 'profile.html';
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Payments and Receipts — CampusPay</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main class="container">
+    <div id="auth-guard"></div>
+
+    <div class="page-head">
+      <h1>Payments and receipts</h1>
+      <p class="muted">Search payments, verify a receipt, and mark it used. Every action is recorded against your name.</p>
+    </div>
+
+    <div id="status-message"></div>
+
+    <!-- Verify a receipt by number (from Admin.tsx) -->
+    <form class="card inline-form" id="admin-verify-form">
+      <label>
+        Verify a receipt by number
+        <input
+          type="text"
+          id="verify-receipt-number"
+          placeholder="e.g. RCP-2026-00419"
+          required
+        />
+      </label>
+      <button type="submit" class="btn btn-primary" id="verify-submit-btn">Verify</button>
+    </form>
+
+    <!-- Verified receipt inspection & Mark Used panel -->
+    <div id="verified-panel"></div>
+
+    <!-- Search payments & receipts table -->
+    <section class="card">
+      <form class="inline-form" id="admin-search-form" style="margin-bottom:1rem;">
+        <label>
+          Search payments and receipts
+          <input
+            type="search"
+            id="admin-search-input"
+            placeholder="Search by receipt number, payment reference, student name, matric number, or fee..."
+          />
+        </label>
+        <button type="submit" class="btn btn-secondary">Search</button>
+        <button type="button" class="btn btn-secondary" id="admin-reset-search">Reset</button>
+      </form>
+
+      <div id="search-error"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Receipt</th>
+              <th>Reference</th>
+              <th>Student</th>
+              <th>Fee</th>
+              <th>Amount</th>
+              <th>Paid At</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="admin-rows-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    CampusPay University Bursary &amp; Clearance Administration &middot; Audit logging active
+  </footer>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const session = CampusPay.getSession();
+    const guardEl = document.getElementById('auth-guard');
+
+    if (!session || session.role !== 'admin') {
+      guardEl.innerHTML =
+        '<div class="alert alert-warn">' +
+        '<strong>Administrator session required:</strong> You are viewing in preview mode. ' +
+        '<a href="admin-login.html"><strong>Sign in on the University Staff Login page &rarr;</strong></a> ' +
+        'so actions are recorded under your staff name.' +
+        '</div>';
+    }
+
+    CampusPay.renderHeader('bursar');
+
+    let currentQuery = '';
+    let currentVerified = null;
+
+    function showMessage(kind, text) {
+      const el = document.getElementById('status-message');
+      if (!text) {
+        el.innerHTML = '';
+        return;
+      }
+      const cls = kind === 'ok' ? 'alert-ok' : kind === 'error' ? 'alert-error' : 'alert-info';
+      el.innerHTML = '<div class="alert ' + cls + '">' + CampusPay.escapeHtml(text) + '</div>';
+    }
+
+    function renderVerifiedPanel() {
+      const panel = document.getElementById('verified-panel');
+      if (!currentVerified) {
+        panel.innerHTML = '';
+        return;
+      }
+
+      if (!currentVerified.found) {
+        panel.innerHTML =
+          '<div class="alert alert-error">Receipt <strong class="mono">' +
+          CampusPay.escapeHtml(currentVerified.receipt_number) +
+          '</strong> was not found in the system.</div>';
+        return;
+      }
+
+      const v = currentVerified;
+      const isUsed = v.status === 'used';
+      const badge = isUsed
+        ? '<span class="badge badge-warn">Already Used</span>'
+        : '<span class="badge badge-ok">Valid / Unused</span>';
+
+      let actionSection = '';
+      if (isUsed) {
+        actionSection =
+          '<div class="alert alert-warn" style="margin-top:1rem; margin-bottom:0;">' +
+          '<strong>Receipt Already Used:</strong> Marked used on ' +
+          CampusPay.formatDateTime(v.used_at) +
+          (v.used_by ? ' by <strong>' + CampusPay.escapeHtml(v.used_by) + '</strong>' : '') +
+          (v.used_purpose ? ' &mdash; Purpose: <em>' + CampusPay.escapeHtml(v.used_purpose) + '</em>' : '') +
+          '</div>';
+      } else {
+        actionSection =
+          '<form id="mark-used-form" style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);">' +
+          '  <label>' +
+          '    Clearance / Usage Purpose (3 to 500 characters, required)' +
+          '    <input type="text" id="usage-purpose-input" minlength="3" maxlength="500" required ' +
+          '      placeholder="e.g. Second Semester Exam Clearance & Faculty Stamp" />' +
+          '  </label>' +
+          '  <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center;">' +
+          '    <button type="submit" class="btn btn-danger">Mark Receipt as Used</button>' +
+          '    <a href="receipt.html?number=' + encodeURIComponent(v.receipt_number) + '" class="btn btn-secondary">Open Printable Receipt</a>' +
+          '  </div>' +
+          '</form>';
+      }
+
+      panel.innerHTML =
+        '<section class="card" style="border-left: 4px solid ' + (isUsed ? '#d29922' : '#1a7f37') + ';">' +
+        '  <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.85rem;">' +
+        '    <h2 style="margin:0;">Receipt Verification: <span class="mono">' + CampusPay.escapeHtml(v.receipt_number) + '</span></h2>' +
+        '    ' + badge +
+        '  </div>' +
+        '  <dl class="kv-grid">' +
+        '    <div class="kv-item"><dt>Student Name</dt><dd>' + CampusPay.escapeHtml(v.student_name) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Matric Number</dt><dd class="mono">' + CampusPay.escapeHtml(v.matric_number) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Department</dt><dd>' + CampusPay.escapeHtml(v.department || '—') + '</dd></div>' +
+        '    <div class="kv-item"><dt>Fee Item</dt><dd>' + CampusPay.escapeHtml(v.fee_title) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Amount Paid</dt><dd>' + CampusPay.formatMoney(v.amount_kobo, v.currency) + '</dd></div>' +
+        '    <div class="kv-item"><dt>Issued At</dt><dd>' + CampusPay.formatDateTime(v.issued_at) + '</dd></div>' +
+        '  </dl>' +
+        '  ' + actionSection +
+        '</section>';
+
+      const markForm = document.getElementById('mark-used-form');
+      if (markForm) {
+        markForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const purposeVal = document.getElementById('usage-purpose-input').value.trim();
+          if (purposeVal.length < 3 || purposeVal.length > 500) {
+            showMessage('error', 'Could not mark the receipt as used. Enter a purpose of 3 to 500 characters and try again.');
+            return;
+          }
+          if (!window.confirm('Mark receipt ' + v.receipt_number + ' as used? This cannot be undone.')) {
+            return;
+          }
+          try {
+            const result = CampusPay.markReceiptUsed(v.receipt_id, purposeVal);
+            if (result.outcome === 'used') {
+              showMessage('ok', 'Receipt ' + result.receipt_number + ' is now marked as used.');
+            } else if (result.outcome === 'already_used') {
+              showMessage(
+                'error',
+                'Rejected: receipt ' + result.receipt_number + ' was already used on ' +
+                CampusPay.formatDateTime(result.used_at) + '. This attempt has been recorded.'
+              );
+            } else {
+              showMessage('error', 'Receipt not found.');
+            }
+            verifyReceiptByNumber(v.receipt_number, true);
+            runSearch(currentQuery);
+          } catch (err) {
+            showMessage('error', 'Could not mark the receipt as used. Enter a purpose of 3 to 500 characters and try again.');
+          }
+        });
+      }
+    }
+
+    function verifyReceiptByNumber(receiptNumber, keepMessage) {
+      if (!keepMessage) showMessage(null, '');
+      const clean = (receiptNumber || '').trim();
+      if (!clean) return;
+      document.getElementById('verify-receipt-number').value = clean;
+      currentVerified = CampusPay.verifyReceipt(clean);
+      renderVerifiedPanel();
+    }
+
+    function runSearch(q) {
+      currentQuery = q;
+      const errEl = document.getElementById('search-error');
+      errEl.innerHTML = '';
+      try {
+        const rows = CampusPay.adminSearch(q);
+        const tbody = document.getElementById('admin-rows-body');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="muted">No matching payments or receipts found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(function (row) {
+          const isUsed = row.receipt_status === 'used';
+          const statusBadge = isUsed
+            ? '<span class="badge badge-warn">Used</span><div class="muted small">' + CampusPay.escapeHtml(row.used_purpose || '') + '</div>'
+            : '<span class="badge badge-ok">Valid</span>';
+          const btnLabel = isUsed ? 'Inspect' : 'Verify / Mark Used';
+          return (
+            '<tr>' +
+            '  <td class="mono"><strong>' + CampusPay.escapeHtml(row.receipt_number || '—') + '</strong></td>' +
+            '  <td class="mono">' + CampusPay.escapeHtml(row.reference) + '</td>' +
+            '  <td>' + CampusPay.escapeHtml(row.student_name) + '<div class="muted small mono">' + CampusPay.escapeHtml(row.matric_number) + '</div></td>' +
+            '  <td>' + CampusPay.escapeHtml(row.fee_title) + '</td>' +
+            '  <td><strong>' + CampusPay.formatMoney(row.amount_kobo, row.currency) + '</strong></td>' +
+            '  <td>' + CampusPay.formatDateTime(row.paid_at) + '</td>' +
+            '  <td>' + statusBadge + '</td>' +
+            '  <td>' +
+            '    <button type="button" class="btn btn-secondary btn-sm inspect-receipt-btn" data-receipt="' +
+                 CampusPay.escapeHtml(row.receipt_number || '') + '">' + btnLabel + '</button>' +
+            '  </td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        document.querySelectorAll('.inspect-receipt-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const num = btn.getAttribute('data-receipt');
+            if (num) {
+              verifyReceiptByNumber(num, false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          });
+        });
+      } catch (e) {
+        errEl.innerHTML =
+          '<div class="alert alert-error">Search failed. Check that you are signed in as an administrator, then try again.</div>';
+      }
+    }
+
+    document.getElementById('admin-verify-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      verifyReceiptByNumber(document.getElementById('verify-receipt-number').value, false);
+    });
+
+    document.getElementById('admin-search-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      runSearch(document.getElementById('admin-search-input').value);
+    });
+
+    document.getElementById('admin-reset-search').addEventListener('click', function () {
+      document.getElementById('admin-search-input').value = '';
+      runSearch('');
+    });
+
+    // Initial load (mirrors useEffect(() => { void search(''); }, [search]))
+    runSearch('');
+  </script>
+</body>
+</html>
